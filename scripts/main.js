@@ -33,15 +33,42 @@ Hooks.once("init", () => {
 /* ─────────────────── SCENE CONTROLS BUTTON ─────────────────── */
 
 Hooks.on("getSceneControlButtons", (controls) => {
-    const tokenControls = controls.find(c => c.name === "token");
-    if (tokenControls && game.user.isGM) {
-        tokenControls.tools.push({
-            name: "shared-uploads",
-            title: loc("module-name"),
-            icon: "fas fa-cloud-upload-alt",
-            button: true,
-            onClick: () => new SharedFileManager().render(true),
-        });
+    if (!game.user.isGM) return;
+
+    // Aggiungi come proprio gruppo di controlli nella sidebar sinistra
+    controls.push({
+        name: "shared-uploads",
+        title: loc("module-name"),
+        icon: "fas fa-cloud-upload-alt",
+        layer: "controls",
+        visible: true,
+        tools: [
+            {
+                name: "open-manager",
+                title: loc("manager.title"),
+                icon: "fas fa-cloud-upload-alt",
+                button: true,
+                onClick: () => new SharedFileManager().render(true),
+            }
+        ],
+        activeTool: "open-manager",
+    });
+});
+
+/* ─────────── Chat command /upload ─────────── */
+
+Hooks.on("chatMessage", (chatLog, message) => {
+    if (message.trim().toLowerCase() === "/upload" && game.user.isGM) {
+        new SharedFileManager().render(true);
+        return false; // non inviare il messaggio in chat
+    }
+});
+
+/* ─────────── Notifica iniziale ─────────── */
+
+Hooks.once("ready", () => {
+    if (game.user.isGM) {
+        console.log(`${MODULE_ID} | Modulo attivo. Usa il bottone ☁️ nella sidebar o digita /upload in chat.`);
     }
 });
 
