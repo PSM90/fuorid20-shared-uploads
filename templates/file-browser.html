@@ -1,0 +1,44 @@
+<div class="shared-uploads-manager">
+
+    {{!-- Tabs --}}
+    <nav class="shared-uploads-tabs">
+        <a class="tab-btn active" data-tab="upload">
+            <i class="fas fa-cloud-upload-alt"></i> {{localize "fuorid20-shared-uploads.manager.tab-upload"}}
+        </a>
+        <a class="tab-btn" data-tab="browser">
+            <i class="fas fa-folder-open"></i> {{localize "fuorid20-shared-uploads.manager.tab-browser"}}
+        </a>
+    </nav>
+
+    {{!-- Upload Tab --}}
+    <section class="tab-content active" data-tab="upload">
+        <div class="drop-zone" id="shared-drop-zone">
+            <i class="fas fa-cloud-upload-alt drop-zone__icon"></i>
+            <p class="drop-zone__title">{{localize "fuorid20-shared-uploads.manager.drop-title"}}</p>
+            <p class="drop-zone__subtitle">{{localize "fuorid20-shared-uploads.manager.drop-subtitle"}}</p>
+            <p class="drop-zone__hint">{{localize "fuorid20-shared-uploads.manager.drop-hint"}}</p>
+            <input type="file" id="shared-file-input" multiple hidden />
+        </div>
+
+        <div class="upload-progress hidden" id="shared-upload-progress">
+            <div class="progress-bar">
+                <div class="progress-bar__fill"></div>
+            </div>
+            <p class="progress-label">{{localize "fuorid20-shared-uploads.manager.uploading"}}</p>
+        </div>
+
+        <div class="upload-results" id="shared-upload-results"></div>
+    </section>
+
+    {{!-- Browser Tab --}}
+    <section class="tab-content" data-tab="browser">
+        <div class="file-browser-loading" id="shared-browser-loading">
+            <i class="fas fa-spinner fa-spin"></i> {{localize "fuorid20-shared-uploads.manager.browser-loading"}}
+        </div>
+        <div class="file-grid" id="shared-file-grid"></div>
+        <p class="file-browser-empty hidden" id="shared-browser-empty">
+            {{localize "fuorid20-shared-uploads.manager.browser-empty"}}
+        </p>
+    </section>
+
+</div>

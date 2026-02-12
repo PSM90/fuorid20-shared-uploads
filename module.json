@@ -1,0 +1,38 @@
+{
+    "id": "fuorid20-shared-uploads",
+    "title": "Fuori D20: Shared Uploads",
+    "description": "Carica e gestisci file condivisi direttamente da Foundry. Ideale per guest GM su The Forge.",
+    "authors": [
+        {
+            "name": "Rebex"
+        }
+    ],
+    "version": "1.0.0",
+    "compatibility": {
+        "minimum": "11",
+        "verified": "12"
+    },
+    "relationships": {
+        "systems": [
+            {
+                "id": "dnd5e",
+                "type": "system"
+            }
+        ]
+    },
+    "esmodules": [
+        "scripts/main.js"
+    ],
+    "styles": [
+        "styles/shared-uploads.css"
+    ],
+    "languages": [
+        {
+            "lang": "it",
+            "name": "Italiano",
+            "path": "languages/it.json"
+        }
+    ],
+    "manifest": "https://raw.githubusercontent.com/PSM90/fuorid20-shared-uploads/master/module.json",
+    "download": "https://github.com/PSM90/fuorid20-shared-uploads/archive/refs/heads/master.zip"
+}

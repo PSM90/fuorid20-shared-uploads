@@ -1,0 +1,37 @@
+{
+    "fuorid20-shared-uploads": {
+        "module-name": "Fuori D20: Shared Uploads",
+        "settings": {
+            "uploadFolder": {
+                "name": "Cartella di upload",
+                "hint": "Percorso della cartella all'interno della directory Data in cui verranno caricati i file."
+            },
+            "openManager": {
+                "name": "Gestione File Condivisi",
+                "label": "Apri",
+                "hint": "Apri il pannello per caricare e gestire i file condivisi."
+            }
+        },
+        "manager": {
+            "title": "File Condivisi",
+            "tab-upload": "Carica",
+            "tab-browser": "Esplora",
+            "drop-title": "Trascina i file qui",
+            "drop-subtitle": "oppure clicca per selezionare",
+            "drop-hint": "Immagini, audio, video, PDF — qualsiasi file",
+            "uploading": "Caricamento in corso...",
+            "upload-success": "File caricato con successo!",
+            "upload-error": "Errore durante il caricamento.",
+            "upload-result-label": "URL del file:",
+            "browser-empty": "Nessun file caricato. Vai alla tab \"Carica\" per aggiungere file.",
+            "browser-loading": "Caricamento elenco file...",
+            "btn-copy": "Copia URL",
+            "btn-delete": "Elimina",
+            "btn-copy-done": "Copiato!",
+            "confirm-delete": "Sei sicuro di voler eliminare questo file?",
+            "delete-success": "File eliminato.",
+            "delete-error": "Errore durante l'eliminazione.",
+            "copied-notify": "URL copiato negli appunti!"
+        }
+    }
+}
