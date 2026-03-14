@@ -102,6 +102,21 @@ function getFileIcon(type) {
     return icons[type] || icons.other;
 }
 
+/* ─────────── Storage source detection ─────────── */
+
+/**
+ * Su The Forge, "data" mappa alla Forge Assets Library personale dell'utente,
+ * che richiede autenticazione Forge. I GM ospiti senza account Forge ricevono
+ * "Access Unauthorized". Il source "forgevtt" usa invece lo storage del
+ * proprietario del mondo, già autenticato sull'istanza Forge.
+ */
+function getStorageSource() {
+    if (typeof ForgeVTT !== "undefined" && ForgeVTT.usingTheForge) {
+        return "forgevtt";
+    }
+    return "data";
+}
+
 /* ─────────────── MAIN APPLICATION ─────────────── */
 
 class SharedFileManager extends FormApplication {
@@ -195,7 +210,7 @@ class SharedFileManager extends FormApplication {
             try {
                 progressFill.style.width = `${(done / files.length) * 100}%`;
 
-                const response = await FilePicker.upload("data", folder, file, {});
+                const response = await FilePicker.upload(getStorageSource(), folder, file, {});
                 done++;
                 progressFill.style.width = `${(done / files.length) * 100}%`;
 
@@ -259,7 +274,7 @@ class SharedFileManager extends FormApplication {
         empty.classList.add("hidden");
 
         try {
-            const result = await FilePicker.browse("data", folder);
+            const result = await FilePicker.browse(getStorageSource(), folder);
             loading.classList.add("hidden");
 
             const files = result.files || [];
@@ -292,7 +307,7 @@ class SharedFileManager extends FormApplication {
                     if (confirmed) {
                         try {
                             // Use the Forge's FilePicker or Foundry's file deletion
-                            const src = "data";
+                            const src = getStorageSource();
                             await FilePicker.browse(src, folder).then(async () => {
                                 // Foundry doesn't have a native delete API, but The Forge does
                                 // We use a fetch call to the file management endpoint
