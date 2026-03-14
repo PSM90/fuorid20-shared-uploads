@@ -31,8 +31,7 @@
             "confirm-delete": "Sei sicuro di voler eliminare questo file?",
             "delete-success": "File eliminato.",
             "delete-error": "Errore durante l'eliminazione.",
-            "copied-notify": "URL copiato negli appunti!",
-            "relay-timeout": "Timeout: nessun GM con account Forge attivo. Chiedi al proprietario del mondo di essere online."
+            "copied-notify": "URL copiato negli appunti!"
         }
     }
 }

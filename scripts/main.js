@@ -28,7 +28,6 @@ Hooks.once("init", () => {
         restricted: false,
     });
 
-    _setupSocketRelay();
 });
 
 /* ─────────────────── SCENE CONTROLS BUTTON ─────────────────── */
@@ -98,217 +97,67 @@ function getFileIcon(type) {
     return icons[type] || icons.other;
 }
 
-/* ─────────── Storage source detection ─────────── */
+/* ─────────── File operations ─────────── */
 
 /**
- * Su The Forge, "data" mappa alla Forge Assets Library personale dell'utente,
- * che richiede autenticazione Forge. I GM ospiti senza account Forge ricevono
- * "Access Unauthorized". Il source "forgevtt" usa invece lo storage del
- * proprietario del mondo, già autenticato sull'istanza Forge.
+ * Su The Forge, FilePicker.upload/browse sono intercettati da
+ * ForgeVTTFilePickerCore, che richiede le credenziali Forge PERSONALI
+ * dell'utente corrente. I GM ospiti senza account Forge ricevono
+ * "Access Unauthorized".
+ *
+ * Soluzione: chiamate dirette al server Foundry (stesso origin).
+ * Il browser include automaticamente il cookie di sessione Foundry,
+ * e il server — che gira con le credenziali del proprietario del
+ * mondo a livello di processo — gestisce il file system senza
+ * richiedere auth Forge lato client.
  */
-function getStorageSource() {
-    if (typeof ForgeVTT !== "undefined" && ForgeVTT.usingTheForge) {
-        return "forgevtt";
-    }
-    return "data";
-}
-
-/* ─────────── Forge auth detection ─────────── */
 
 function _isOnForge() {
     return typeof ForgeVTT !== "undefined" && ForgeVTT.usingTheForge;
 }
 
 /**
- * Controlla se l'utente corrente ha credenziali Forge valide.
- * ForgeAPI.getUserKey() restituisce null/undefined se non autenticato.
+ * Upload diretto al server Foundry, bypassa ForgeVTTFilePickerCore.
+ * Funziona per qualsiasi GM nel mondo, con o senza account Forge.
  */
-function _hasForgeAuth() {
-    if (!_isOnForge()) return true; // non siamo su The Forge, non serve auth Forge
-    try {
-        return typeof ForgeAPI !== "undefined" && !!ForgeAPI.getUserKey?.();
-    } catch {
-        return false;
-    }
+async function _serverUpload(folder, file) {
+    const fd = new FormData();
+    fd.set("source", "data");
+    fd.set("target", folder);
+    fd.set("upload", file, file.name);
+
+    const res = await fetch(foundry.utils.getRoute("upload"), {
+        method: "POST",
+        body: fd,
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
 }
 
 /**
- * Indica se l'upload deve passare per il relay socket
- * (utente su The Forge senza account Forge).
+ * Browse diretto via socket Foundry, bypassa FilePicker (e il suo
+ * override di The Forge). game.socket.emit usa l'ack socket.io e
+ * restituisce una Promise con la risposta del server.
  */
-function _needsRelay() {
-    return _isOnForge() && !_hasForgeAuth();
-}
-
-/* ─────────── Socket Relay ─────────── */
-
-/**
- * Protocollo relay per upload/browse su The Forge senza auth personale.
- *
- * Flusso upload:
- *   Guest GM → relay-start → GM autenticato
- *   Guest GM → relay-chunk (N volte, 256 KB ciascuno) → GM autenticato
- *   Guest GM → relay-done → GM autenticato → FilePicker.upload → relay-response → Guest GM
- *
- * Flusso browse:
- *   Guest GM → browse-request → GM autenticato → FilePicker.browse → browse-response → Guest GM
- */
-
-const _CHUNK_SIZE = 256 * 1024; // 256 KB per chunk (base64)
-const _pending = new Map();      // requestId → { resolve, reject, timer }
-const _incoming = new Map();     // requestId → { meta, chunks[] }
-
-function _setupSocketRelay() {
-    game.socket.on(`module.${MODULE_ID}`, async (msg) => {
-
-        /* ── Lato GM autenticato: gestisce le richieste in arrivo ── */
-        if (game.user.isGM && _hasForgeAuth()) {
-
-            if (msg.type === "relay-start") {
-                _incoming.set(msg.requestId, {
-                    fileName: msg.fileName,
-                    fileType: msg.fileType,
-                    folder: msg.folder,
-                    totalChunks: msg.totalChunks,
-                    chunks: new Array(msg.totalChunks),
-                });
-                return;
-            }
-
-            if (msg.type === "relay-chunk") {
-                const entry = _incoming.get(msg.requestId);
-                if (entry) entry.chunks[msg.chunkIndex] = msg.data;
-                return;
-            }
-
-            if (msg.type === "relay-done") {
-                const entry = _incoming.get(msg.requestId);
-                _incoming.delete(msg.requestId);
-                if (!entry) return;
-
-                // Ricostruisce il file dai chunk base64
-                const combined = entry.chunks.join("");
-                const binary = atob(combined);
-                const bytes = new Uint8Array(binary.length);
-                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-                const file = new File([bytes], entry.fileName, { type: entry.fileType });
-
-                try {
-                    const res = await FilePicker.upload(getStorageSource(), entry.folder, file, {});
-                    game.socket.emit(`module.${MODULE_ID}`, {
-                        type: "relay-response",
-                        requestId: msg.requestId,
-                        success: true,
-                        path: res?.path,
-                    });
-                } catch (err) {
-                    game.socket.emit(`module.${MODULE_ID}`, {
-                        type: "relay-response",
-                        requestId: msg.requestId,
-                        success: false,
-                        error: err.message,
-                    });
-                }
-                return;
-            }
-
-            if (msg.type === "browse-request") {
-                try {
-                    const result = await FilePicker.browse(getStorageSource(), msg.folder);
-                    game.socket.emit(`module.${MODULE_ID}`, {
-                        type: "browse-response",
-                        requestId: msg.requestId,
-                        success: true,
-                        files: result.files || [],
-                    });
-                } catch (err) {
-                    game.socket.emit(`module.${MODULE_ID}`, {
-                        type: "browse-response",
-                        requestId: msg.requestId,
-                        success: false,
-                        error: err.message,
-                    });
-                }
-                return;
-            }
-        }
-
-        /* ── Lato richiedente: gestisce le risposte ── */
-        if (msg.type === "relay-response" || msg.type === "browse-response") {
-            const pending = _pending.get(msg.requestId);
-            if (!pending) return;
-            clearTimeout(pending.timer);
-            _pending.delete(msg.requestId);
-            if (msg.success) pending.resolve(msg);
-            else pending.reject(new Error(msg.error || "Errore relay."));
-        }
+async function _serverBrowse(folder) {
+    return game.socket.emit("manageFiles", {
+        action: "browseFiles",
+        storage: "data",
+        target: folder,
     });
 }
 
-/** Invia un messaggio socket e aspetta la risposta corrispondente. */
-function _makeRequest(msg, timeoutMs = 60000) {
-    return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-            _pending.delete(msg.requestId);
-            reject(new Error(loc("manager.relay-timeout")));
-        }, timeoutMs);
-        _pending.set(msg.requestId, { resolve, reject, timer });
-        game.socket.emit(`module.${MODULE_ID}`, msg);
-    });
+/** Seleziona la funzione di upload in base all'ambiente. */
+async function _upload(folder, file) {
+    if (_isOnForge()) return _serverUpload(folder, file);
+    return FilePicker.upload("data", folder, file, {});
 }
 
-/** Richiede il browse tramite relay a un GM autenticato. */
-async function _relayBrowse(folder) {
-    const requestId = foundry.utils.randomID();
-    const result = await _makeRequest({ type: "browse-request", requestId, folder });
-    return { files: result.files };
-}
-
-/** Richiede l'upload tramite relay a un GM autenticato, con chunking. */
-function _relayUpload(folder, file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error(loc("manager.upload-error")));
-        reader.onload = async () => {
-            try {
-                const base64 = reader.result.split(",")[1];
-                const requestId = foundry.utils.randomID();
-
-                // Suddivide in chunk
-                const chunks = [];
-                for (let i = 0; i < base64.length; i += _CHUNK_SIZE) {
-                    chunks.push(base64.slice(i, i + _CHUNK_SIZE));
-                }
-
-                // Invia metadata
-                game.socket.emit(`module.${MODULE_ID}`, {
-                    type: "relay-start",
-                    requestId,
-                    fileName: file.name,
-                    fileType: file.type,
-                    folder,
-                    totalChunks: chunks.length,
-                });
-
-                // Invia i chunk
-                for (let i = 0; i < chunks.length; i++) {
-                    game.socket.emit(`module.${MODULE_ID}`, {
-                        type: "relay-chunk",
-                        requestId,
-                        chunkIndex: i,
-                        data: chunks[i],
-                    });
-                }
-
-                // Segnala fine e aspetta risposta
-                const result = await _makeRequest({ type: "relay-done", requestId });
-                resolve({ path: result.path });
-            } catch (err) {
-                reject(err);
-            }
-        };
-        reader.readAsDataURL(file);
-    });
+/** Seleziona la funzione di browse in base all'ambiente. */
+async function _browse(folder) {
+    if (_isOnForge()) return _serverBrowse(folder);
+    return FilePicker.browse("data", folder);
 }
 
 /* ─────────────── MAIN APPLICATION ─────────────── */
@@ -403,9 +252,7 @@ class SharedFileManager extends FormApplication {
             try {
                 progressFill.style.width = `${(done / files.length) * 100}%`;
 
-                const response = _needsRelay()
-                    ? await _relayUpload(folder, file)
-                    : await FilePicker.upload(getStorageSource(), folder, file, {});
+                const response = await _upload(folder, file);
 
                 done++;
                 progressFill.style.width = `${(done / files.length) * 100}%`;
@@ -470,10 +317,7 @@ class SharedFileManager extends FormApplication {
         empty.classList.add("hidden");
 
         try {
-            const result = _needsRelay()
-                ? await _relayBrowse(folder)
-                : await FilePicker.browse(getStorageSource(), folder);
-
+            const result = await _browse(folder);
             loading.classList.add("hidden");
 
             const files = result.files || [];
@@ -504,7 +348,7 @@ class SharedFileManager extends FormApplication {
                     });
                     if (confirmed) {
                         try {
-                            const src = getStorageSource();
+                            const src = "data";
                             await FilePicker.browse(src, folder).then(async () => {
                                 const targetPath = btn.dataset.url;
                                 const response = await fetch(foundry.utils.getRoute("upload"), {
